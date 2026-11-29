@@ -251,6 +251,7 @@ model Vehicle {
   trips            Trip[]
   dispatchJobs     DispatchJob[]
   dailyReviews     DailyReview[]
+  expenses         Expense[]
 
   @@unique([tenantId, plateNumber])
   @@unique([tenantId, fleetCode])
@@ -809,6 +810,7 @@ model Trip {
   vehicle Vehicle    @relation(fields: [vehicleId, tenantId], references: [id, tenantId], onDelete: Restrict)
   driver  Driver     @relation(fields: [driverId, tenantId], references: [id, tenantId], onDelete: Restrict)
   stops   TripStop[]
+  expenses Expense[]
 
   @@unique([id, tenantId])
   @@unique([tenantId, clientRef])
@@ -858,6 +860,7 @@ model DispatchJob {
   vehicle Vehicle?   @relation(fields: [vehicleId, tenantId], references: [id, tenantId], onDelete: Restrict)
   driver  Driver?    @relation(fields: [driverId, tenantId], references: [id, tenantId], onDelete: Restrict)
   events  JobEvent[]
+  expenses Expense[]
 
   @@unique([id, tenantId])
   @@unique([tenantId, reference])
@@ -919,4 +922,43 @@ model ReviewEvent {
 
   @@index([reviewId, occurredAt])
   @@map("review_events")
+}
+
+enum ExpenseCategory {
+  fuel
+  toll
+  parking
+  fine
+  repair
+  other
+}
+
+/// Cost ledger entry. Idempotent per tenant via clientRef; never edited in place (corrections are new entries).
+model Expense {
+  id         String          @id @default(uuid()) @db.Uuid
+  tenantId   String          @map("tenant_id") @db.Uuid
+  vehicleId  String          @map("vehicle_id") @db.Uuid
+  tripId     String?         @map("trip_id") @db.Uuid
+  jobId      String?         @map("job_id") @db.Uuid
+  category   ExpenseCategory
+  expenseOn  DateTime        @map("expense_on") @db.Date
+  amount     Decimal         @db.Decimal(18, 2)
+  taxAmount  Decimal         @default(0) @map("tax_amount") @db.Decimal(18, 2)
+  currency   String          @default("AED") @db.Char(3)
+  litres     Decimal?        @db.Decimal(18, 3)
+  unitPrice  Decimal?        @map("unit_price") @db.Decimal(18, 3)
+  odometer   Int?
+  vendorName String?         @map("vendor_name")
+  note       String?
+  clientRef  String          @map("client_ref")
+  recordedBy String          @map("recorded_by") @db.Uuid
+  createdAt  DateTime        @default(now()) @map("created_at") @db.Timestamptz(6)
+
+  vehicle Vehicle      @relation(fields: [vehicleId, tenantId], references: [id, tenantId], onDelete: Restrict)
+  trip    Trip?        @relation(fields: [tripId, tenantId], references: [id, tenantId], onDelete: Restrict)
+  job     DispatchJob? @relation(fields: [jobId, tenantId], references: [id, tenantId], onDelete: Restrict)
+
+  @@unique([tenantId, clientRef])
+  @@index([tenantId, vehicleId, expenseOn])
+  @@map("expenses")
 }

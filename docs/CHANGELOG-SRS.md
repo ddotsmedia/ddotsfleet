@@ -13,3 +13,6 @@ Source: FleetOS_SRS_v1.1.docx (15 Oct 2026). Source kept unchanged; deltas below
 9. Task 01 acceptance: pnpm install, lint, typecheck, unit tests, Docker compose up, /health/live and /health/ready return 200 on api and web, CI green.
 10. Each task ships code + migration + tests + README note; no cross-module refactor in a single task.
 11. Open decisions (section 18) remain open; none blocks Task 01–02.
+
+## Expenses ledger (Task 12 gap)
+- `POST/GET /api/v1/tenants/:tenantId/expenses` and `GET .../expenses/:id`. Idempotent on `clientRef` (replay returns the stored entry). Fuel entries require `litres` and `unitPrice`. Drivers may record only for trips or jobs they run.
