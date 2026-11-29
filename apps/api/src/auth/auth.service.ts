@@ -7,10 +7,9 @@ import {
 } from "@nestjs/common";
 import { PrismaService } from "../database/prisma.service.js";
 import { generateToken, hashPassword, hashToken, verifyPassword } from "../common/security.js";
+import { LoginLimiter } from "./login-limiter.js";
 
 export const SESSION_TTL_MS = 12 * 60 * 60 * 1000;
-const MAX_LOGIN_FAILURES = 10;
-const LOGIN_WINDOW_MS = 15 * 60 * 1000;
 
 export interface PublicUser {
   id: string;
@@ -18,17 +17,12 @@ export interface PublicUser {
   displayName: string;
 }
 
-interface FailureRecord {
-  count: number;
-  windowStart: number;
-}
-
 @Injectable()
 export class AuthService {
-  // Per-process limiter. Replace with a shared store (Redis) before running more than one API replica.
-  private readonly failures = new Map<string, FailureRecord>();
-
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly limiter: LoginLimiter,
+  ) {}
 
   async register(input: {
     email: string;
@@ -51,7 +45,7 @@ export class AuthService {
 
   /** Returns the user and a fresh session token. Failure responses never reveal which part was wrong. */
   async login(email: string, password: string): Promise<{ user: PublicUser; token: string }> {
-    if (this.isLocked(email)) {
+    if (await this.limiter.isLocked(email)) {
       throw new HttpException("too_many_attempts", HttpStatus.TOO_MANY_REQUESTS);
     }
     const user = await this.prisma.user.findUnique({ where: { email } });
@@ -63,10 +57,10 @@ export class AuthService {
       await hashPassword(password);
     }
     if (!user || !ok) {
-      this.recordFailure(email);
+      await this.limiter.recordFailure(email);
       throw new UnauthorizedException("invalid_credentials");
     }
-    this.failures.delete(email);
+    await this.limiter.clear(email);
     const token = await this.createSession(user.id);
     await this.prisma.user.update({ where: { id: user.id }, data: { lastLoginAt: new Date() } });
     return { user: { id: user.id, email: user.email, displayName: user.displayName }, token };
@@ -109,25 +103,5 @@ export class AuthService {
       where: { id: userId },
       select: { id: true, email: true, displayName: true },
     });
-  }
-
-  private isLocked(email: string): boolean {
-    const record = this.failures.get(email);
-    if (!record) return false;
-    if (Date.now() - record.windowStart > LOGIN_WINDOW_MS) {
-      this.failures.delete(email);
-      return false;
-    }
-    return record.count >= MAX_LOGIN_FAILURES;
-  }
-
-  private recordFailure(email: string): void {
-    const now = Date.now();
-    const record = this.failures.get(email);
-    if (!record || now - record.windowStart > LOGIN_WINDOW_MS) {
-      this.failures.set(email, { count: 1, windowStart: now });
-    } else {
-      record.count += 1;
-    }
   }
 }
