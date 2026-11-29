@@ -26,3 +26,6 @@ Source: FleetOS_SRS_v1.1.docx (15 Oct 2026). Source kept unchanged; deltas below
 
 ## Members cursor pagination
 - `GET /api/v1/tenants/:tenantId/members` now returns `{ items, nextCursor }` (cursor = membership id, `limit` default 50, max 100). Breaking change for the old bare-array response; no in-repo consumer.
+
+## Exports (CSV, XLSX, PDF)
+- `GET /api/v1/tenants/:tenantId/exports/expenses?format=csv|xlsx|pdf` (expense:read; same filters as the expense list). `GET .../exports/vehicles?format=csv|xlsx` (vehicle:read). Up to 5,000 rows; larger requests return 422 `export_too_large`. Each export is audited. CSV and XLSX cells starting with `= + - @` are prefixed with an apostrophe. PDF uses a built-in Latin font, so non-Latin text needs an embedded font first.
