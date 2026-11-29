@@ -23,3 +23,6 @@ Source: FleetOS_SRS_v1.1.docx (15 Oct 2026). Source kept unchanged; deltas below
 
 ## Shared login limiter (Redis)
 - Login lockout (10 failures per email per 15 min) is stored in Redis when `REDIS_URL` is set, so it holds across API replicas. Without `REDIS_URL` it uses the in-process store. If Redis is unreachable the limiter fails open and logs a warning.
+
+## Members cursor pagination
+- `GET /api/v1/tenants/:tenantId/members` now returns `{ items, nextCursor }` (cursor = membership id, `limit` default 50, max 100). Breaking change for the old bare-array response; no in-repo consumer.

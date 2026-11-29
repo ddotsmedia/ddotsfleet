@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post, UseGuards } from "@nestjs/common";
+import { Body, Controller, Get, Post, Query, UseGuards } from "@nestjs/common";
 import { z } from "zod";
 import { RoleCode } from "../generated/prisma/client.js";
 import { CurrentAuth, SessionGuard } from "../auth/session.guard.js";
@@ -11,6 +11,7 @@ import {
 } from "../access/access.guards.js";
 import type { TenantAccess } from "../access/access.service.js";
 import { TenantsService } from "./tenants.service.js";
+import { listMembersSchema } from "./tenants.schemas.js";
 
 const createTenantSchema = z.object({
   name: z.string().trim().min(2).max(120),
@@ -51,8 +52,11 @@ export class TenantsController {
   @Get(":tenantId/members")
   @UseGuards(TenantGuard, PermissionsGuard)
   @RequirePermissions("membership:manage")
-  async members(@TenantAccessContext() access: TenantAccess) {
-    return this.tenants.listMembers(access.tenantId);
+  async members(
+    @TenantAccessContext() access: TenantAccess,
+    @Query() query: Record<string, unknown>,
+  ) {
+    return this.tenants.listMembers(access.tenantId, parseInput(listMembersSchema, query));
   }
 
   @Post(":tenantId/invitations")

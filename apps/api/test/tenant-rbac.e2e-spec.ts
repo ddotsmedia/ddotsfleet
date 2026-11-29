@@ -150,7 +150,7 @@ describe("tenant context, RBAC and cross-tenant isolation", () => {
       .get(`/api/v1/tenants/${tenantA}/members`)
       .set("Cookie", ownerA)
       .expect(200);
-    expect(list.body.map((m: { user: { email: string } }) => m.user.email)).toEqual(
+    expect(list.body.items.map((m: { user: { email: string } }) => m.user.email)).toEqual(
       expect.arrayContaining([email("owner-a"), email("fleet-a"), email("ro-a")]),
     );
     await request(server)
@@ -220,7 +220,7 @@ describe("tenant context, RBAC and cross-tenant isolation", () => {
       .get(`/api/v1/tenants/${tenantB}/members`)
       .set("Cookie", ownerB)
       .expect(200);
-    expect(members.body.map((m: { user: { email: string } }) => m.user.email)).not.toContain(
+    expect(members.body.items.map((m: { user: { email: string } }) => m.user.email)).not.toContain(
       email("fleet-a"),
     );
   });
