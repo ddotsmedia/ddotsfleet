@@ -13,6 +13,7 @@ import { generateToken, hashToken } from "../common/security.js";
 import { MAIL_TRANSPORT, type MailTransport } from "../common/mail.js";
 import type { TenantAccess } from "../access/access.service.js";
 import type { RoleCode } from "../generated/prisma/client.js";
+import type { ListMembersQuery } from "./tenants.schemas.js";
 
 const INVITATION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -78,12 +79,13 @@ export class TenantsService {
     });
   }
 
-  /** Bounded list; cursor pagination is added with the first large-list feature. */
-  async listMembers(tenantId: string) {
+  /** Cursor pagination by membership id, same envelope as the other list endpoints. */
+  async listMembers(tenantId: string, query: ListMembersQuery) {
     const rows = await this.prisma.tenantMembership.findMany({
       where: { tenantId },
-      orderBy: { createdAt: "asc" },
-      take: 100,
+      orderBy: { id: "asc" },
+      take: query.limit + 1,
+      ...(query.cursor ? { cursor: { id: query.cursor }, skip: 1 } : {}),
       select: {
         id: true,
         status: true,
@@ -92,13 +94,18 @@ export class TenantsService {
         grants: { select: { role: { select: { roleCode: true } } } },
       },
     });
-    return rows.map((m) => ({
-      membershipId: m.id,
-      status: m.status,
-      joinedAt: m.joinedAt,
-      user: m.user,
-      roleCodes: m.grants.map((g) => g.role.roleCode),
-    }));
+    const hasMore = rows.length > query.limit;
+    const page = hasMore ? rows.slice(0, query.limit) : rows;
+    return {
+      items: page.map((m) => ({
+        membershipId: m.id,
+        status: m.status,
+        joinedAt: m.joinedAt,
+        user: m.user,
+        roleCodes: m.grants.map((g) => g.role.roleCode),
+      })),
+      nextCursor: hasMore ? page[page.length - 1]!.id : null,
+    };
   }
 
   /** The tenant comes from the verified access context, never from the request body. */
