@@ -14,8 +14,13 @@ jobs:
         env: { POSTGRES_USER: fleetos, POSTGRES_PASSWORD: fleetos, POSTGRES_DB: fleetos_test }
         ports: ["5432:5432"]
         options: --health-cmd "pg_isready -U fleetos" --health-interval 5s --health-retries 10
+      redis:
+        image: redis:8-alpine
+        ports: ["6379:6379"]
+        options: --health-cmd "redis-cli ping" --health-interval 5s --health-retries 10
     env:
       DATABASE_URL: postgresql://fleetos:fleetos@localhost:5432/fleetos_test
+      REDIS_URL: redis://localhost:6379
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4

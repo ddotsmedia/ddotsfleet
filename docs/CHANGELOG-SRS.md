@@ -20,3 +20,6 @@ Source: FleetOS_SRS_v1.1.docx (15 Oct 2026). Source kept unchanged; deltas below
 ## Task 09 follow-ups
 - `POST /api/v1/internal/scan-results` (shared secret `SCANNER_TOKEN`, 32+ chars, header `X-Scanner-Token`): records the malware verdict once. Keep it off the public proxy.
 - Renewal cycle runs for all active tenants on an interval when `RENEWAL_SCHEDULER_ENABLED=true` (`RENEWAL_SCHEDULER_INTERVAL_MS`, default 6h). Scheduler runs have no audit actor; the renewal and reminder rows are the record.
+
+## Shared login limiter (Redis)
+- Login lockout (10 failures per email per 15 min) is stored in Redis when `REDIS_URL` is set, so it holds across API replicas. Without `REDIS_URL` it uses the in-process store. If Redis is unreachable the limiter fails open and logs a warning.
