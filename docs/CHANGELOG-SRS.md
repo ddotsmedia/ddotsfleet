@@ -16,3 +16,7 @@ Source: FleetOS_SRS_v1.1.docx (15 Oct 2026). Source kept unchanged; deltas below
 
 ## Expenses ledger (Task 12 gap)
 - `POST/GET /api/v1/tenants/:tenantId/expenses` and `GET .../expenses/:id`. Idempotent on `clientRef` (replay returns the stored entry). Fuel entries require `litres` and `unitPrice`. Drivers may record only for trips or jobs they run.
+
+## Task 09 follow-ups
+- `POST /api/v1/internal/scan-results` (shared secret `SCANNER_TOKEN`, 32+ chars, header `X-Scanner-Token`): records the malware verdict once. Keep it off the public proxy.
+- Renewal cycle runs for all active tenants on an interval when `RENEWAL_SCHEDULER_ENABLED=true` (`RENEWAL_SCHEDULER_INTERVAL_MS`, default 6h). Scheduler runs have no audit actor; the renewal and reminder rows are the record.

@@ -238,7 +238,26 @@ export class DocumentsService {
    * indexes, so reruns and concurrent runs never duplicate tasks or reminders.
    */
   async runReminders(access: TenantAccess) {
-    const tenantId = access.tenantId;
+    return this.runRenewalCycle(access.tenantId, access.userId);
+  }
+
+  /** Scheduler entry point: runs the same idempotent cycle for every active tenant. No audit actor. */
+  async runRemindersForAllTenants() {
+    const tenants = await this.prisma.tenant.findMany({
+      where: { status: "active" },
+      select: { id: true },
+    });
+    let renewalsOpened = 0;
+    let remindersRecorded = 0;
+    for (const tenant of tenants) {
+      const result = await this.runRenewalCycle(tenant.id, null);
+      renewalsOpened += result.renewalsOpened;
+      remindersRecorded += result.remindersRecorded;
+    }
+    return { tenants: tenants.length, renewalsOpened, remindersRecorded };
+  }
+
+  private async runRenewalCycle(tenantId: string, actorUserId: string | null) {
     const today = utcToday();
     const horizon = new Date(today.getTime() + HORIZON_DAYS * DAY_MS);
 
@@ -269,10 +288,10 @@ export class DocumentsService {
         skipDuplicates: true,
       });
 
-      if (opened.count > 0 || recorded.count > 0) {
+      if (actorUserId && (opened.count > 0 || recorded.count > 0)) {
         await this.audit.record(tx, {
           tenantId,
-          actorUserId: access.userId,
+          actorUserId,
           entityType: "renewal",
           entityId: tenantId,
           action: "reminders_run",
