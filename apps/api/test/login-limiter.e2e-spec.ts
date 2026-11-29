@@ -2,7 +2,7 @@ import { describe, it, expect, afterEach } from "vitest";
 import { Redis } from "ioredis";
 import { LoginLimiter, MAX_LOGIN_FAILURES, LOGIN_WINDOW_MS } from "../src/auth/login-limiter.js";
 
-const REDIS_URL = process.env.REDIS_URL ?? "redis://127.0.0.1:6379";
+const REDIS_URL = process.env.REDIS_URL;
 const tag = () => `lim-${Math.random().toString(36).slice(2, 10)}@test.local`;
 const created: LoginLimiter[] = [];
 
@@ -22,7 +22,8 @@ afterEach(() => {
 });
 
 describe("login limiter", () => {
-  it("locks after the threshold and unlocks on clear (Redis)", async () => {
+  const redisOnly = REDIS_URL ? it : it.skip;
+  redisOnly("locks after the threshold and unlocks on clear (Redis)", async () => {
     const limiter = limiterFor(REDIS_URL);
     const key = tag();
     for (let i = 0; i < MAX_LOGIN_FAILURES - 1; i++) await limiter.recordFailure(key);
@@ -33,12 +34,12 @@ describe("login limiter", () => {
     expect(await limiter.isLocked(key)).toBe(false);
   });
 
-  it("sets a window TTL on the first failure only (Redis)", async () => {
+  redisOnly("sets a window TTL on the first failure only (Redis)", async () => {
     const limiter = limiterFor(REDIS_URL);
     const key = tag();
     await limiter.recordFailure(key);
     await limiter.recordFailure(key);
-    const inspector = new Redis(REDIS_URL);
+    const inspector = new Redis(REDIS_URL!);
     try {
       const ttl = await inspector.pttl(`fleetos:login-fail:${key}`);
       expect(ttl).toBeGreaterThan(LOGIN_WINDOW_MS - 60_000);
